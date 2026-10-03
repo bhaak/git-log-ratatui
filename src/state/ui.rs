@@ -1,8 +1,12 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::app::commands::{Command, Effect};
+use crate::state::PanelVisibility;
 use crate::ui;
 use crate::view::Panel;
+
+/// How long a transient status message stays in the help bar.
+const STATUS_DURATION: Duration = Duration::from_secs(3);
 
 /// Global UI state — focus, layout, drag tracking, and status.
 pub struct UiState {
@@ -24,6 +28,8 @@ pub struct UiState {
     pub help_visible: bool,
     /// When Some, the given panel is displayed fullscreen (toggled by `f`).
     pub fullscreen: Option<Panel>,
+    /// Which toggleable panels are shown (toggled by `B` / `C` / `D`).
+    pub visibility: PanelVisibility,
 }
 
 impl UiState {
@@ -44,6 +50,7 @@ impl UiState {
             needs_terminal_reset: false,
             help_visible: false,
             fullscreen: None,
+            visibility: PanelVisibility::default(),
         }
     }
 
@@ -52,19 +59,59 @@ impl UiState {
         self.focus_stack.push(panel);
     }
 
+    /// Show a transient status message in the help bar.
+    fn show_status(&mut self, message: String) {
+        self.status_message = Some(message);
+        self.status_expiry = Some(Instant::now() + STATUS_DURATION);
+    }
+
+    /// Move focus one step forward (`step_fn = Panel::next`) or backward
+    /// (`Panel::prev`), skipping hidden panels.
+    fn step_focus(&mut self, step_fn: fn(Panel) -> Panel) {
+        let mut panel = step_fn(self.focus);
+        for _ in 0..Panel::ALL.len() {
+            if self.visibility.is_visible(panel) {
+                break;
+            }
+            panel = step_fn(panel);
+        }
+        self.focus = panel;
+    }
+
+    /// Focus a panel, showing it first if it is hidden.
+    fn focus_panel(&mut self, panel: Panel) {
+        self.visibility.set(panel, true);
+        self.focus = panel;
+    }
+
+    /// Show or hide a toggleable panel. Refuses to hide the last visible one.
+    /// Hiding the focused panel moves focus to the next visible panel.
+    fn toggle_panel(&mut self, panel: Panel) {
+        if self.visibility.is_visible(panel) && !self.visibility.can_hide(panel) {
+            self.show_status(format!("Cannot hide {panel}: last visible panel"));
+            return;
+        }
+        let visible = self.visibility.is_visible(panel);
+        self.visibility.set(panel, !visible);
+        self.fullscreen = None;
+        if !self.visibility.is_visible(self.focus) {
+            self.step_focus(Panel::next);
+        }
+    }
+
     /// Handle UI-level commands (focus, drag, layout).
     pub(crate) fn handle_command(&mut self, cmd: &Command) -> Vec<Effect> {
         match cmd {
             Command::SetFocus(panel) => {
-                self.focus = *panel;
+                self.focus_panel(*panel);
                 vec![Effect::SetDirty]
             }
             Command::FocusNext => {
-                self.focus = self.focus.next();
+                self.step_focus(Panel::next);
                 vec![Effect::SetDirty]
             }
             Command::FocusPrev => {
-                self.focus = self.focus.prev();
+                self.step_focus(Panel::prev);
                 vec![Effect::SetDirty]
             }
             Command::GoBack => {
@@ -87,6 +134,10 @@ impl UiState {
                     Some(_) => self.fullscreen = None,
                     None => self.fullscreen = Some(self.focus),
                 }
+                vec![Effect::SetDirty]
+            }
+            Command::TogglePanel(panel) => {
+                self.toggle_panel(*panel);
                 vec![Effect::SetDirty]
             }
             Command::InitiateDragVertical => {

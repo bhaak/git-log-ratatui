@@ -87,6 +87,8 @@ pub enum Command {
     ToggleHelp,
     /// Toggle fullscreen view for the currently focused panel (bound to `f`).
     ToggleFullscreen,
+    /// Show or hide a panel (bound to `B` / `C` / `D` for Branches / Commits / Diff).
+    TogglePanel(Panel),
     /// Cycle through built-in theme presets (bound to `t`).
     CycleTheme,
     /// Cycle backward through built-in theme presets (bound to `T`).

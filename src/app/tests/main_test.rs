@@ -13,7 +13,7 @@ use crate::app::workers;
 use crate::ui;
 
 /// Helper to build a minimal App for testing pure logic functions.
-fn test_app() -> App {
+pub(super) fn test_app() -> App {
     let config = Config::default();
     App {
         state: AppState::new(".".to_string(), &config, false, false),

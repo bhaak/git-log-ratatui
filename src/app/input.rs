@@ -100,6 +100,9 @@ pub(crate) fn handle_key(app: &mut App, key: KeyEvent) -> Vec<Command> {
 
     // ── Layer 2: Common navigation shortcuts (skip Search — text input mode) ──
     if focus != PanelEnum::Search {
+        if let Some(panel) = panel_toggle_key(&key) {
+            return vec![Command::TogglePanel(panel)];
+        }
         match key.code {
             // Esc: go back to previous panel (pop LIFO focus stack).
             // Search panel handles its own Esc (clear query) in panel dispatch.
@@ -153,6 +156,30 @@ pub(crate) fn handle_key(app: &mut App, key: KeyEvent) -> Vec<Command> {
             vec![Command::ToggleGraph]
         }
         _ => Vec::new(),
+    }
+}
+
+/// Map Shift+b / Shift+c / Shift+d to the panel whose visibility they toggle.
+/// Matches both the uppercase char and lowercase + SHIFT, because terminals
+/// differ in how they report shifted letters (e.g. on macOS).
+fn panel_toggle_key(key: &KeyEvent) -> Option<PanelEnum> {
+    let shifted = key.modifiers.contains(KeyModifiers::SHIFT);
+    let letter = match key.code {
+        KeyCode::Char(c) if c.is_ascii_uppercase() => c.to_ascii_lowercase(),
+        KeyCode::Char(c) if shifted => c,
+        _ => return None,
+    };
+    if key
+        .modifiers
+        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+    {
+        return None;
+    }
+    match letter {
+        'b' => Some(PanelEnum::Branches),
+        'c' => Some(PanelEnum::Commits),
+        'd' => Some(PanelEnum::Diff),
+        _ => None,
     }
 }
 
@@ -274,6 +301,7 @@ fn dispatch(state: &mut super::state::AppState, cmd: &Command) -> Vec<Effect> {
         | Command::GoBack
         | Command::ToggleHelp
         | Command::ToggleFullscreen
+        | Command::TogglePanel(_)
         | Command::InitiateDragVertical
         | Command::InitiateDragHorizontal
         | Command::EndDrag
