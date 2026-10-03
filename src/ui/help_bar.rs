@@ -92,6 +92,7 @@ pub fn render_help_modal(
             "Theme",
             "Cycle forward/backward through theme presets",
         ),
+        KeyBinding::new("f", "Fullscreen", "Toggle fullscreen for focused panel"),
         KeyBinding::new("Ctrl+S", "Scope", "Cycle branch scope"),
         KeyBinding::new("Ctrl+Z", "Suspend", "Suspend (background)"),
     ];
@@ -102,6 +103,11 @@ pub fn render_help_modal(
             "b / c / d",
             "Jump panel",
             "Jump to Branches / Commits / Diff",
+        ),
+        KeyBinding::new(
+            "B / C / D",
+            "Toggle panel",
+            "Show / hide Branches / Commits / Diff",
         ),
         KeyBinding::new("j / k / ↑ / ↓", "Move up/down", "Move down / up in list"),
         KeyBinding::new("Ctrl+F / Ctrl+B", "Page down/up", "Page down / up"),
