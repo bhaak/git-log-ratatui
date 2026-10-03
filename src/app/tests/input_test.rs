@@ -2,7 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::main_test::test_app;
 use crate::app::commands::Command;
-use crate::app::input::handle_key;
+use crate::app::input::{check_resize_start, handle_key, mouse_click};
 use crate::view::Panel;
 
 fn key(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
@@ -67,4 +67,49 @@ fn test_panel_toggle_keys_type_text_in_search() {
     app.state.ui.focus = Panel::Search;
     let cmds = handle_key(&mut app, key(KeyCode::Char('B'), KeyModifiers::SHIFT));
     assert_eq!(toggled_panel(&cmds), None);
+}
+
+#[test]
+fn test_vertical_resize_disabled_when_branches_hidden() {
+    let mut app = test_app();
+    app.state.ui.last_size = Some((100, 40));
+    app.state.ui.visibility.branches = false;
+    // Column 0 would be near the zero-width branch panel's right edge.
+    let cmds = check_resize_start(&app, 0, 10);
+    assert!(cmds.is_empty());
+}
+
+#[test]
+fn test_vertical_resize_enabled_when_all_visible() {
+    let mut app = test_app();
+    app.state.ui.last_size = Some((100, 40));
+    let cmds = check_resize_start(&app, 20, 10);
+    assert!(matches!(cmds.as_slice(), [Command::InitiateDragVertical]));
+}
+
+#[test]
+fn test_horizontal_resize_disabled_when_diff_hidden() {
+    let mut app = test_app();
+    app.state.ui.last_size = Some((100, 40));
+    app.state.ui.visibility.diff = false;
+    for row in 0..40 {
+        let cmds = check_resize_start(&app, 60, row);
+        assert!(
+            !cmds
+                .iter()
+                .any(|c| matches!(c, Command::InitiateDragHorizontal)),
+            "row {row}"
+        );
+    }
+}
+
+#[test]
+fn test_click_on_left_edge_with_hidden_branches_does_not_focus_branches() {
+    let mut app = test_app();
+    app.state.ui.last_size = Some((100, 40));
+    app.state.ui.visibility.branches = false;
+    let cmds = mouse_click(&app, 1, 10);
+    assert!(!cmds
+        .iter()
+        .any(|c| matches!(c, Command::SetFocus(Panel::Branches))));
 }

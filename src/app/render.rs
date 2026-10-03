@@ -24,6 +24,7 @@ pub(crate) fn render(app: &mut App, frame: &mut Frame) {
         full,
         app.state.ui.branch_width_pct,
         app.state.ui.diff_height_pct,
+        &app.state.ui.visibility,
     );
 
     app.state.search.cursor_pos = app
@@ -70,48 +71,7 @@ pub(crate) fn render(app: &mut App, frame: &mut Frame) {
     if let Some(fs_panel) = fullscreen {
         render_fullscreen(app, frame, &ctx, fullscreen_area, fs_panel);
     } else {
-        // Branch panel (shortened to avoid overlap with help bar)
-        let branch_area = Rect::new(
-            areas.branch.x,
-            areas.branch.y,
-            areas.branch.width,
-            areas
-                .branch
-                .height
-                .saturating_sub(ui::layout::HELP_BAR_HEIGHT),
-        );
-        ui::branch_panel::BranchPanel.render(branch_area, frame, &mut app.state.branch, &ctx);
-
-        // Search panel
-        ui::search_panel::SearchPanel.render(areas.search, frame, &mut app.state.search, &ctx);
-
-        // Scope panel
-        ui::scope_panel::ScopePanel.render(
-            areas.scope,
-            frame,
-            &mut app.state.branch.branch_scope,
-            &ctx,
-        );
-
-        // Commit table panel -- only this panel shows debug metrics in the title.
-        let debug_label = if app.state.debug {
-            Some(app.state.metrics.format_summary())
-        } else {
-            None
-        };
-        let commit_ctx = ui::render_ctx::RenderCtx {
-            debug_label: debug_label.as_deref(),
-            ..ctx
-        };
-        ui::commit_table::CommitPanel::new().render(
-            areas.table,
-            frame,
-            &mut app.state.commit,
-            &commit_ctx,
-        );
-
-        // Diff panel
-        ui::diff_panel::DiffPanel.render(areas.diff, frame, &mut app.state.diff, &ctx);
+        render_panels(app, frame, &ctx, &areas);
     }
 
     // Help bar (full width at bottom) -- dispatch to focused panel's help_keys + label
@@ -145,6 +105,63 @@ pub(crate) fn render(app: &mut App, frame: &mut Frame) {
                 app.request_diff(&hash);
             }
         }
+    }
+}
+
+/// Render all visible panels in the normal (non-fullscreen) layout.
+fn render_panels(
+    app: &mut App,
+    frame: &mut Frame,
+    ctx: &ui::render_ctx::RenderCtx,
+    areas: &ui::layout::LayoutAreas,
+) {
+    let vis = app.state.ui.visibility;
+
+    if vis.branches {
+        // Branch panel (shortened to avoid overlap with help bar)
+        let branch_area = Rect::new(
+            areas.branch.x,
+            areas.branch.y,
+            areas.branch.width,
+            areas
+                .branch
+                .height
+                .saturating_sub(ui::layout::HELP_BAR_HEIGHT),
+        );
+        ui::branch_panel::BranchPanel.render(branch_area, frame, &mut app.state.branch, ctx);
+    }
+
+    if vis.right_column_visible() {
+        ui::search_panel::SearchPanel.render(areas.search, frame, &mut app.state.search, ctx);
+        ui::scope_panel::ScopePanel.render(
+            areas.scope,
+            frame,
+            &mut app.state.branch.branch_scope,
+            ctx,
+        );
+    }
+
+    if vis.commits {
+        // Commit table panel -- only this panel shows debug metrics in the title.
+        let debug_label = if app.state.debug {
+            Some(app.state.metrics.format_summary())
+        } else {
+            None
+        };
+        let commit_ctx = ui::render_ctx::RenderCtx {
+            debug_label: debug_label.as_deref(),
+            ..*ctx
+        };
+        ui::commit_table::CommitPanel::new().render(
+            areas.table,
+            frame,
+            &mut app.state.commit,
+            &commit_ctx,
+        );
+    }
+
+    if vis.diff {
+        ui::diff_panel::DiffPanel.render(areas.diff, frame, &mut app.state.diff, ctx);
     }
 }
 

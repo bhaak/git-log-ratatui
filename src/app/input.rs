@@ -676,6 +676,7 @@ fn compute_mouse_areas(app: &App) -> (Rect, ui::layout::LayoutAreas, Rect) {
         full,
         app.state.ui.branch_width_pct,
         app.state.ui.diff_height_pct,
+        &app.state.ui.visibility,
     );
     let help_h = ui::layout::HELP_BAR_HEIGHT.min(th);
     let branch_visible = Rect::new(
@@ -1063,17 +1064,25 @@ fn handle_diff_click(
     None
 }
 
-fn check_resize_start(app: &App, col: u16, row: u16) -> Vec<Command> {
+pub(crate) fn check_resize_start(app: &App, col: u16, row: u16) -> Vec<Command> {
     if app.state.ui.fullscreen.is_some() {
         return Vec::new();
     }
 
     let (_full, areas, _branch_visible) = compute_mouse_areas(app);
+    let vis = &app.state.ui.visibility;
 
-    if ui::layout::is_on_vertical_border(col, row, areas.branch) {
+    // A split can only be dragged when the panels on both sides are visible.
+    if vis.branches
+        && vis.right_column_visible()
+        && ui::layout::is_on_vertical_border(col, row, areas.branch)
+    {
         return vec![Command::InitiateDragVertical];
     }
-    if ui::layout::is_on_horizontal_border(col, row, areas.right, areas.table) {
+    if vis.commits
+        && vis.diff
+        && ui::layout::is_on_horizontal_border(col, row, areas.right, areas.table)
+    {
         return vec![Command::InitiateDragHorizontal];
     }
     Vec::new()

@@ -1,5 +1,7 @@
 use ratatui::layout::{Constraint, Layout, Rect};
 
+use crate::state::PanelVisibility;
+
 pub const DEFAULT_BRANCH_PCT: u16 = 20;
 pub const MIN_BRANCH_PCT: u16 = 10;
 pub const MAX_BRANCH_PCT: u16 = 40;
@@ -74,21 +76,49 @@ pub struct LayoutAreas {
     pub diff: Rect,
 }
 
-/// Compute panel layout areas from terminal dimensions and resizable split percentages.
-pub fn compute_areas(full: Rect, branch_width_pct: u16, diff_height_pct: u16) -> LayoutAreas {
-    let branch_w = Constraint::Percentage(branch_width_pct);
-    let right_w = Constraint::Percentage(100 - branch_width_pct);
+/// Horizontal constraints for (branch column, right column).
+/// A hidden column collapses to zero width and the other one fills the screen.
+fn column_constraints(branch_width_pct: u16, vis: &PanelVisibility) -> [Constraint; 2] {
+    match (vis.branches, vis.right_column_visible()) {
+        (false, _) => [Constraint::Length(0), Constraint::Min(0)],
+        (true, false) => [Constraint::Min(0), Constraint::Length(0)],
+        (true, true) => [
+            Constraint::Percentage(branch_width_pct),
+            Constraint::Percentage(100 - branch_width_pct),
+        ],
+    }
+}
 
-    let horizontal = Layout::horizontal([branch_w, right_w]).split(full);
+/// Vertical constraints for (commit table, diff) inside the right column.
+/// A hidden panel collapses to zero height and the other one takes its space.
+fn table_diff_constraints(diff_height_pct: u16, vis: &PanelVisibility) -> [Constraint; 2] {
+    match (vis.commits, vis.diff) {
+        (false, _) => [Constraint::Length(0), Constraint::Min(0)],
+        (true, false) => [Constraint::Min(0), Constraint::Length(0)],
+        (true, true) => [
+            Constraint::Min(0),
+            Constraint::Percentage(diff_height_pct.min(DIFF_MAX_PCT)),
+        ],
+    }
+}
+
+/// Compute panel layout areas from terminal dimensions, resizable split
+/// percentages and panel visibility. Hidden panels get zero-sized areas.
+pub fn compute_areas(
+    full: Rect,
+    branch_width_pct: u16,
+    diff_height_pct: u16,
+    vis: &PanelVisibility,
+) -> LayoutAreas {
+    let horizontal = Layout::horizontal(column_constraints(branch_width_pct, vis)).split(full);
     let branch_area = horizontal[0];
     let right_area = horizontal[1];
 
     let search_h = Constraint::Length(MIN_SEARCH_HEIGHT.min(right_area.height / 3));
-    let diff_h = Constraint::Percentage(diff_height_pct.min(DIFF_MAX_PCT));
+    let [table_h, diff_h] = table_diff_constraints(diff_height_pct, vis);
     let help_h = Constraint::Length(HELP_BAR_HEIGHT.min(right_area.height.saturating_sub(6) / 2));
 
-    let main_split =
-        Layout::vertical([search_h, Constraint::Min(0), diff_h, help_h]).split(right_area);
+    let main_split = Layout::vertical([search_h, table_h, diff_h, help_h]).split(right_area);
 
     let search_scope_area = main_split[0];
     let table_area = main_split[1];
@@ -285,7 +315,7 @@ mod tests {
     #[test]
     fn test_compute_areas_returns_valid_layout() {
         let full = Rect::new(0, 0, 120, 40);
-        let areas = compute_areas(full, 20, 35);
+        let areas = compute_areas(full, 20, 35, &PanelVisibility::default());
 
         // Branch panel takes ~20%
         assert!(areas.branch.width > 0 && areas.branch.width < full.width);
