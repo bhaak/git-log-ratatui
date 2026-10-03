@@ -124,3 +124,50 @@ fn test_esc_in_search_clears_and_leaves_search() {
         [Command::ClearSearch, Command::LeaveSearch]
     ));
 }
+
+/// Keys that are global shortcuts elsewhere but must be typed in the search.
+const TEXT_KEYS: [(char, KeyModifiers); 5] = [
+    ('t', KeyModifiers::NONE),
+    ('T', KeyModifiers::SHIFT),
+    ('q', KeyModifiers::NONE),
+    ('/', KeyModifiers::NONE),
+    ('?', KeyModifiers::NONE),
+];
+
+#[test]
+fn test_global_char_shortcuts_are_typed_in_search() {
+    for (c, modifiers) in TEXT_KEYS {
+        let mut app = test_app();
+        app.state.ui.focus = Panel::Search;
+        let cmds = handle_key(&mut app, key(KeyCode::Char(c), modifiers));
+        let expected = c.to_string();
+        assert!(
+            matches!(cmds.as_slice(), [Command::SetSearch(q, _)] if *q == expected),
+            "key {c} produced {cmds:?}"
+        );
+    }
+}
+
+#[test]
+fn test_theme_key_still_global_outside_search() {
+    let mut app = test_app();
+    let cmds = handle_key(&mut app, key(KeyCode::Char('t'), KeyModifiers::NONE));
+    assert!(matches!(cmds.as_slice(), [Command::CycleTheme]));
+}
+
+#[test]
+fn test_ctrl_c_quits_from_search() {
+    let mut app = test_app();
+    app.state.ui.focus = Panel::Search;
+    let cmds = handle_key(&mut app, key(KeyCode::Char('c'), KeyModifiers::CONTROL));
+    assert!(matches!(cmds.as_slice(), [Command::Quit]));
+}
+
+#[test]
+fn test_question_mark_closes_help_from_search() {
+    let mut app = test_app();
+    app.state.ui.focus = Panel::Search;
+    app.state.ui.help_visible = true;
+    let cmds = handle_key(&mut app, key(KeyCode::Char('?'), KeyModifiers::NONE));
+    assert!(matches!(cmds.as_slice(), [Command::ToggleHelp]));
+}

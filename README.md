@@ -75,6 +75,8 @@ If no path is given, the current directory is used.
 | `Ctrl+E` | Move cursor to end |
 | `Ctrl+←/→` | Jump by word |
 
+While the search is focused, plain characters such as `q`, `t`, `/` and `?` are typed into the query instead of triggering their global shortcut. Use `Ctrl+C` to quit or `Esc` to leave the search first.
+
 ### Scope
 
 | Key | Action |

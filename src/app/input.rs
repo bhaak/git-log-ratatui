@@ -183,10 +183,25 @@ fn panel_toggle_key(key: &KeyEvent) -> Option<PanelEnum> {
     }
 }
 
+/// True for a printable character without Ctrl or Alt (Shift is allowed).
+fn is_text_input(key: &KeyEvent) -> bool {
+    matches!(key.code, KeyCode::Char(_))
+        && !key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+}
+
 /// Layer 1: global keys that always take priority over panel-specific handlers.
 /// Returns Some(commands) if the key was consumed, None to continue processing.
 fn handle_global_key(app: &mut App, key: KeyEvent) -> Option<Vec<Command>> {
     let focus = app.state.ui.focus;
+
+    // Plain characters typed into the search are text, not shortcuts
+    // (otherwise e.g. `t` cycles the theme and `q` quits while typing).
+    // While the help modal is open, `?` must still close it.
+    if focus == PanelEnum::Search && !app.state.ui.help_visible && is_text_input(&key) {
+        return None;
+    }
 
     match key.code {
         KeyCode::Char('q') => Some(vec![Command::Quit]),
