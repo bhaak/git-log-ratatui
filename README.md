@@ -20,6 +20,8 @@ A TUI for browsing git log with ratatui.
 - Mouse support: click to focus/select, scroll to navigate, drag to resize panels
 - Suspend with Ctrl+Z (restores UI on resume)
 - Resizable panels: drag borders to adjust branch width and diff height
+- Show/hide panels: B / C / D toggle the Branch, Commit and Diff panels; the remaining panels take the freed space
+- Fullscreen view of the focused panel with f
 
 ## Installation
 
@@ -45,6 +47,9 @@ If no path is given, the current directory is used.
 | `Tab` / `l` | Cycle focus forward |
 | `Shift+Tab` / `h` | Cycle focus backward |
 | `j` / `k` | Move down/up in focused panel |
+| `b` / `c` / `d` | Focus Branches / Commits / Diff (shows the panel if hidden) |
+| `B` / `C` / `D` | Show/hide Branches / Commits / Diff |
+| `f` | Toggle fullscreen for the focused panel |
 | `Ctrl+S` | Cycle branch scope |
 | `t` / `T` | Cycle theme forward/backward |
 | `y` | Copy short hash (7 chars) |

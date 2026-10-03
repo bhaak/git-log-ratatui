@@ -36,8 +36,12 @@ git-log-ratatui/
 │   │   ├── branch.rs (112L) # BranchState + handle_command
 │   │   ├── commit.rs (77L)  # CommitTableState + handle_command
 │   │   ├── diff.rs (155L)   # DiffState + handle_command
+│   │   ├── panel_visibility.rs (64L) # PanelVisibility: shown/hidden Branches, Commits, Diff
 │   │   ├── search.rs (66L)  # SearchState + handle_command
-│   │   └── ui.rs (128L)     # UiState + handle_command
+│   │   ├── ui.rs (128L)     # UiState + handle_command (focus, panel toggles, drag)
+│   │   ├── tests/
+│   │   │   ├── panel_visibility_test.rs # visibility rules, last panel stays
+│   │   │   └── ui_visibility_test.rs    # toggle, focus skipping, re-show on focus
 │   │   └── [tests: 46]     # per-state command handler tests
 │   │
 │   ├── app/                # application orchestration
@@ -182,6 +186,11 @@ LAYOUT (5 Panels)
   ├──────────────┴─────────────────────────────────┤
   │  Help Bar (context-sensitive keyboard shortcuts)│  3 rows
   └────────────────────────────────────────────────┘
+
+  B / C / D hide Branch / Commit / Diff panels (UiState.visibility).
+  compute_areas() collapses hidden panels to zero size; the neighbours
+  take the space. Search + Scope disappear with the right column when
+  Commits and Diff are both hidden. The last visible panel cannot be hidden.
 
 
 TEST COVERAGE: 229 tests
