@@ -113,3 +113,14 @@ fn test_click_on_left_edge_with_hidden_branches_does_not_focus_branches() {
         .iter()
         .any(|c| matches!(c, Command::SetFocus(Panel::Branches))));
 }
+
+#[test]
+fn test_esc_in_search_clears_and_leaves_search() {
+    let mut app = test_app();
+    app.state.ui.focus = Panel::Search;
+    let cmds = handle_key(&mut app, key(KeyCode::Esc, KeyModifiers::NONE));
+    assert!(matches!(
+        cmds.as_slice(),
+        [Command::ClearSearch, Command::LeaveSearch]
+    ));
+}

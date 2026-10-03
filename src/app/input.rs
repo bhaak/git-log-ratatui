@@ -105,7 +105,7 @@ pub(crate) fn handle_key(app: &mut App, key: KeyEvent) -> Vec<Command> {
         }
         match key.code {
             // Esc: go back to previous panel (pop LIFO focus stack).
-            // Search panel handles its own Esc (clear query) in panel dispatch.
+            // Search panel handles its own Esc (clear query, leave search) in panel dispatch.
             KeyCode::Esc => return vec![Command::GoBack],
             // Ctrl+F / Ctrl+B: alternative page up/down (vim/less convention).
             KeyCode::Char('f') if key.modifiers.contains(KeyModifiers::CONTROL) => {
@@ -282,7 +282,7 @@ fn dispatch(state: &mut super::state::AppState, cmd: &Command) -> Vec<Effect> {
         Command::SetSearch(..) | Command::ClearSearch => state.search.handle_command(cmd),
         Command::PasteSearch(_) => {
             let effects = state.search.handle_command(cmd);
-            state.ui.focus = crate::view::Panel::Search;
+            state.ui.focus_panel(crate::view::Panel::Search);
             effects
         }
         // FocusSearchClear: set focus to search and clear the query.
@@ -302,6 +302,7 @@ fn dispatch(state: &mut super::state::AppState, cmd: &Command) -> Vec<Effect> {
         | Command::ToggleHelp
         | Command::ToggleFullscreen
         | Command::TogglePanel(_)
+        | Command::LeaveSearch
         | Command::InitiateDragVertical
         | Command::InitiateDragHorizontal
         | Command::EndDrag

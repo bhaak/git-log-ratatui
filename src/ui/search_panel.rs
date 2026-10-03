@@ -165,7 +165,7 @@ impl Panel for SearchPanel {
 
     fn handle_event(&mut self, key: &KeyEvent, state: &mut Self::State) -> Vec<Command> {
         match key.code {
-            KeyCode::Esc => vec![Command::ClearSearch],
+            KeyCode::Esc => vec![Command::ClearSearch, Command::LeaveSearch],
             KeyCode::Backspace if state.cursor_pos > 0 => {
                 let pos = state.cursor_pos;
                 let prev = text_utils::prev_char_boundary(&state.search_query, pos);
@@ -214,7 +214,7 @@ impl Panel for SearchPanel {
 
     fn help_keys(&self) -> &'static [KeyBinding] {
         static KEYS: &[KeyBinding] = &[
-            KeyBinding::new("Esc", "clear search", "Clear search query"),
+            KeyBinding::new("Esc", "leave search", "Clear search query and leave search"),
             KeyBinding::new("Ctrl+A/E", "start/end", "Jump to start / end of line"),
             KeyBinding::new("Ctrl+V", "paste", "Paste from clipboard"),
             KeyBinding::new("Tab", "next panel", "Move to next panel"),

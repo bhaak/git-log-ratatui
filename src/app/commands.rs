@@ -8,6 +8,8 @@ pub enum Command {
     SetSearch(String, usize),
     /// Clear the search query.
     ClearSearch,
+    /// Leave the search field: focus Commits, or another visible panel if hidden.
+    LeaveSearch,
     /// Navigation within current panel.
     MoveUp,
     MoveDown,

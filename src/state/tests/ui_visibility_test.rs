@@ -95,3 +95,32 @@ fn test_set_focus_shows_hidden_panel() {
     assert!(state.visibility.diff);
     assert_eq!(state.focus, Panel::Diff);
 }
+
+#[test]
+fn test_leave_search_focuses_commits() {
+    let mut state = new_state();
+    state.focus = Panel::Search;
+    let effects = state.handle_command(&Command::LeaveSearch);
+    assert_eq!(state.focus, Panel::Commits);
+    assert!(effects.iter().any(|e| matches!(e, Effect::SetDirty)));
+}
+
+#[test]
+fn test_leave_search_falls_back_to_diff_when_commits_hidden() {
+    let mut state = new_state();
+    state.handle_command(&Command::TogglePanel(Panel::Commits));
+    state.focus = Panel::Search;
+    state.handle_command(&Command::LeaveSearch);
+    assert_eq!(state.focus, Panel::Diff);
+}
+
+#[test]
+fn test_focus_search_shows_commits_when_right_column_hidden() {
+    let mut state = new_state();
+    state.handle_command(&Command::TogglePanel(Panel::Commits));
+    state.handle_command(&Command::TogglePanel(Panel::Diff));
+    state.handle_command(&Command::FocusSearchClear);
+    assert_eq!(state.focus, Panel::Search);
+    assert!(state.visibility.commits);
+    assert!(state.visibility.is_visible(Panel::Search));
+}

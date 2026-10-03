@@ -70,7 +70,7 @@ If no path is given, the current directory is used.
 
 | Key | Action |
 |-----|--------|
-| `Esc` | Clear search |
+| `Esc` | Clear search and leave the search field (focus Commits, or another visible panel) |
 | `Ctrl+A` | Move cursor to start |
 | `Ctrl+E` | Move cursor to end |
 | `Ctrl+←/→` | Jump by word |

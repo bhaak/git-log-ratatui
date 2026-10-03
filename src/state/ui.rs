@@ -78,10 +78,24 @@ impl UiState {
         self.focus = panel;
     }
 
-    /// Focus a panel, showing it first if it is hidden.
-    fn focus_panel(&mut self, panel: Panel) {
-        self.visibility.set(panel, true);
+    /// Focus a panel, showing it first if it is hidden. Search and Scope
+    /// live in the right column, so focusing them re-shows Commits if needed.
+    pub(crate) fn focus_panel(&mut self, panel: Panel) {
+        let to_show = match panel {
+            Panel::Search | Panel::Scope if !self.visibility.is_visible(panel) => Panel::Commits,
+            _ => panel,
+        };
+        self.visibility.set(to_show, true);
         self.focus = panel;
+    }
+
+    /// Leave the search field. Commits is preferred; if it is hidden, focus
+    /// the first other visible panel. One of them is always visible.
+    fn leave_search(&mut self) {
+        const TARGETS: [Panel; 3] = [Panel::Commits, Panel::Diff, Panel::Branches];
+        if let Some(panel) = TARGETS.into_iter().find(|&p| self.visibility.is_visible(p)) {
+            self.focus = panel;
+        }
     }
 
     /// Show or hide a toggleable panel. Refuses to hide the last visible one.
@@ -121,7 +135,7 @@ impl UiState {
                 vec![Effect::SetDirty]
             }
             Command::FocusSearchClear => {
-                self.focus = Panel::Search;
+                self.focus_panel(Panel::Search);
                 vec![Effect::SetDirty]
             }
             Command::ToggleHelp => {
@@ -134,6 +148,10 @@ impl UiState {
                     Some(_) => self.fullscreen = None,
                     None => self.fullscreen = Some(self.focus),
                 }
+                vec![Effect::SetDirty]
+            }
+            Command::LeaveSearch => {
+                self.leave_search();
                 vec![Effect::SetDirty]
             }
             Command::TogglePanel(panel) => {
