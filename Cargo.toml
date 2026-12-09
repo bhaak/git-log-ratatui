@@ -19,5 +19,5 @@ serde = { version = "1", features = ["derive"] }
 toml = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-base64 = "0.22.1"
+base64 = "0.23"
 terminfo = "0.9"
