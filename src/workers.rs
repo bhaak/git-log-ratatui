@@ -48,7 +48,7 @@ pub fn new_branch_worker(repo_path: &str) -> Result<BranchWorker, AppError> {
 pub enum CommitCommand {
     /// Fetch commits for the given branch (None = all) and scope.
     /// `limit` caps how many commits are walked (None = full history).
-    /// `simplified` skips git-graph and uses a fast git2 Revwalk path.
+    /// `simplified` skips gleisbau and uses a fast git2 Revwalk path.
     FetchCommits {
         branch: Option<String>,
         scope: BranchScope,

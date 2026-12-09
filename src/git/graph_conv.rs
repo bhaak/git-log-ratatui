@@ -1,13 +1,21 @@
 use std::collections::{HashMap, HashSet};
 
 use git2::Oid;
-use git_graph::graph::GitGraph;
+use gleisbau::graph::GitGraph;
+use gleisbau::track::Binx;
 
 use crate::theme::Theme;
 use crate::view::CommitRow;
 
+/// Column assigned to a branch by the graph layout, if the branch is visible.
+fn visual_column(graph: &GitGraph, branch: Option<Binx>) -> Option<usize> {
+    branch
+        .and_then(|binx| graph.layout.track_visual(binx))
+        .and_then(|visual| visual.column)
+}
+
 pub fn build_commits_from_graph(graph: &GitGraph) -> Vec<CommitRow> {
-    let mut commits = Vec::with_capacity(graph.commits.len());
+    let mut commits = Vec::with_capacity(graph.tracks.commits.len());
     let (branch_starts, branch_ends, num_cols) = compute_branch_boundaries(graph);
     let child_cols = build_child_cols(graph);
 
@@ -16,11 +24,8 @@ pub fn build_commits_from_graph(graph: &GitGraph) -> Vec<CommitRow> {
     let mut start_ptr: usize = 0;
     let mut end_ptr: usize = 0;
 
-    for (i, info) in graph.commits.iter().enumerate() {
-        let current_col = info
-            .branch_trace
-            .and_then(|t| graph.all_branches[t].visual.column)
-            .unwrap_or(0);
+    for (i, info) in graph.tracks.commits.iter().enumerate() {
+        let current_col = visual_column(graph, info.branch_trace).unwrap_or(0);
 
         while start_ptr < branch_starts.len() && branch_starts[start_ptr].0 <= i {
             let col = branch_starts[start_ptr].1;
@@ -57,14 +62,12 @@ pub fn build_commits_from_graph(graph: &GitGraph) -> Vec<CommitRow> {
 
         let mut merge_parent_cols = Vec::new();
 
-        if info.is_merge {
+        if info.is_merge() {
             merge_parent_cols = (0..2)
                 .filter_map(|p| {
-                    info.parents[p].and_then(|oid| {
-                        graph.indices.get(&oid).and_then(|&idx| {
-                            graph.commits[idx]
-                                .branch_trace
-                                .and_then(|t| graph.all_branches[t].visual.column)
+                    info.parents.get(p).and_then(|oid| {
+                        graph.tracks.indices.get(oid).and_then(|&idx| {
+                            visual_column(graph, graph.tracks.commits[idx].branch_trace)
                         })
                     })
                 })
@@ -83,7 +86,7 @@ pub fn build_commits_from_graph(graph: &GitGraph) -> Vec<CommitRow> {
             &merge_parent_cols,
             &fork_start_cols,
             current_col,
-            info.is_merge,
+            info.is_merge(),
             max_active_col,
         );
 
@@ -95,7 +98,7 @@ pub fn build_commits_from_graph(graph: &GitGraph) -> Vec<CommitRow> {
             author: String::new(),
             date: String::new(),
             subject: String::new(),
-            merge: info.is_merge,
+            merge: info.is_merge(),
             decorations: Vec::new(),
             deco_line: 0,
             epoch_days: 0,
@@ -105,28 +108,28 @@ pub fn build_commits_from_graph(graph: &GitGraph) -> Vec<CommitRow> {
     commits
 }
 
-/// Collect branch start/end positions and maximum column count from the graph.
+/// Collect branch start/end rows and the number of lanes from the graph layout.
+///
+/// gleisbau keeps the visual data per branch (column and occupied rows) in the
+/// layout instead of the track info, so the lane boundaries come from there.
+/// `row_range` covers the rows a track occupies, including the fork and merge
+/// rows, which keeps connectors continuous.
 #[allow(clippy::type_complexity)]
 fn compute_branch_boundaries(
     graph: &GitGraph,
 ) -> (Vec<(usize, usize)>, Vec<(usize, usize)>, usize) {
-    let num_cols = graph
-        .all_branches
-        .iter()
-        .filter_map(|b| b.visual.column)
-        .max()
-        .map(|c| c + 1)
-        .unwrap_or(1);
-
+    let mut num_cols = 1;
     let mut branch_starts: Vec<(usize, usize)> = Vec::new();
     let mut branch_ends: Vec<(usize, usize)> = Vec::new();
-    for branch in graph.all_branches.iter() {
-        let Some(col) = branch.visual.column else {
+    for i in 0..graph.tracks.all_branches.len() {
+        let Some(visual) = graph.layout.track_visual(Binx::new(i)) else {
             continue;
         };
-        let (Some(start), Some(end)) = branch.range else {
+        let Some(col) = visual.column else {
             continue;
         };
+        num_cols = num_cols.max(col + 1);
+        let (start, end) = visual.row_range;
         branch_starts.push((start, col));
         branch_ends.push((end, col));
     }
@@ -138,13 +141,11 @@ fn compute_branch_boundaries(
 
 /// Build a map from commit OID to set of child column indices for fork detection.
 fn build_child_cols(graph: &GitGraph) -> HashMap<Oid, HashSet<usize>> {
-    let mut child_cols: HashMap<Oid, HashSet<usize>> = HashMap::with_capacity(graph.commits.len());
-    for info in graph.commits.iter() {
-        let current_col = info
-            .branch_trace
-            .and_then(|t| graph.all_branches[t].visual.column)
-            .unwrap_or(0);
-        for parent in info.parents.iter().flatten() {
+    let mut child_cols: HashMap<Oid, HashSet<usize>> =
+        HashMap::with_capacity(graph.tracks.commits.len());
+    for info in graph.tracks.commits.iter() {
+        let current_col = visual_column(graph, info.branch_trace).unwrap_or(0);
+        for parent in info.parents.iter() {
             child_cols.entry(*parent).or_default().insert(current_col);
         }
     }
@@ -202,6 +203,7 @@ mod tests {
     use super::*;
     use crate::domain::BranchScope;
     use crate::graph::create_graph_settings;
+    use gleisbau::graph::Builder;
     use std::path::Path;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -229,7 +231,7 @@ mod tests {
             cfg.set_str("user.email", "test@test.com").unwrap();
 
             let tr = TempRepo { dir, _repo: repo };
-            // git-graph with start_point=None looks for refs/heads/master.
+            // gleisbau with start_point=None looks for refs/heads/master.
             // Ensure a master branch exists so graph tests work regardless of
             // the system default branch name.
             tr.root_commit("refs/heads/master");
@@ -295,7 +297,11 @@ mod tests {
 
     fn build_graph(repo: git2::Repository) -> GitGraph {
         let settings = create_graph_settings(BranchScope::All);
-        GitGraph::new(repo, settings, None, None).expect("GitGraph::new failed")
+        Builder::new()
+            .with_repository(repo)
+            .with_settings(settings)
+            .build()
+            .expect("graph build failed")
     }
 
     #[test]
@@ -412,7 +418,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let repo = git2::Repository::init(&dir).unwrap();
 
-        let result = GitGraph::new(repo, create_graph_settings(BranchScope::All), None, None);
+        let result = Builder::new()
+            .with_repository(repo)
+            .with_settings(create_graph_settings(BranchScope::All))
+            .build();
         if let Ok(graph) = result {
             let commits = build_commits_from_graph(&graph);
             assert!(commits.is_empty(), "empty repo should produce no commits");

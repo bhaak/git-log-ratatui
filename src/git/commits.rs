@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Instant;
 
-use git_graph::graph::GitGraph;
+use gleisbau::graph::Builder;
 use rayon::prelude::*;
 use tracing::{debug, debug_span};
 
@@ -14,10 +14,10 @@ use crate::time_format::time_to_string;
 use crate::view::CommitRow;
 
 use super::graph_conv::build_commits_from_graph;
-use super::GitRepository;
+use super::{commit_subject, GitRepository};
 
 impl GitRepository {
-    /// Fetch commits using git-graph to generate the graph visualization,
+    /// Fetch commits using gleisbau to generate the graph visualization,
     /// then enriches each commit with author/date/subject/merge/decorations from git2.
     pub fn fetch_commits(
         &self,
@@ -35,7 +35,16 @@ impl GitRepository {
 
         let repo = git2::Repository::open(Path::new(&self.repo_path))?;
 
-        let graph = GitGraph::new(repo, settings, start_point, limit)?;
+        // gleisbau builds the graph through its builder; start point and limit
+        // are optional and only set when the caller supplied them.
+        let mut builder = Builder::new().with_repository(repo).with_settings(settings);
+        if let Some(start_point) = start_point {
+            builder = builder.with_start_point(start_point);
+        }
+        if let Some(limit) = limit {
+            builder = builder.with_max_count(limit);
+        }
+        let graph = builder.build()?;
 
         let graph_done = t0.elapsed();
         let mut commits = build_commits_from_graph(&graph);
@@ -44,7 +53,7 @@ impl GitRepository {
         let enrich_done = enrich_t0.elapsed();
         let total = t0.elapsed();
         debug!(
-            "commits(git-graph): {} in {}ms (graph={}ms enrich={}ms)",
+            "commits(gleisbau): {} in {}ms (graph={}ms enrich={}ms)",
             commits.len(),
             total.as_millis(),
             graph_done.as_millis(),
@@ -53,7 +62,7 @@ impl GitRepository {
         Ok(commits)
     }
 
-    /// Fast-path fetch that skips git-graph entirely. Walks commits with git2
+    /// Fast-path fetch that skips gleisbau entirely. Walks commits with git2
     /// Revwalk and assigns lane colors based on which branch tip each commit
     /// belongs to. Much faster for the simplified graph view.
     pub fn fetch_commits_simplified(
@@ -158,7 +167,7 @@ impl GitRepository {
             } else if r.is_tag() {
                 continue;
             }
-            if let Some(name) = r.name() {
+            if let Ok(name) = r.name() {
                 revwalk.push_ref(name)?;
             }
         }
@@ -196,7 +205,7 @@ impl GitRepository {
                 commit.author = git_commit.author().name().unwrap_or("").to_string();
                 commit.date = time_to_string(git_commit.time());
                 commit.epoch_days = git_commit.time().seconds() / 86400;
-                commit.subject = git_commit.summary().unwrap_or("").to_string();
+                commit.subject = commit_subject(&git_commit);
                 commit.merge = git_commit.parent_count() > 1;
 
                 if let Some(decos) = decoration_map.get(&oid) {

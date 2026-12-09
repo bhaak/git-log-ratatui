@@ -91,7 +91,12 @@ impl GitRepository {
         let tag_names = self.repo.tag_names(None)?;
         let mut tags = Vec::new();
         let mut dates = Vec::new();
-        for name in tag_names.iter().flatten() {
+        for name in tag_names.iter() {
+            // git2 0.21 wraps tag names as Result<Option<&str>> because the
+            // bytes are not guaranteed to be UTF-8.
+            let Some(name) = name? else {
+                continue;
+            };
             tags.push(name.to_string());
             let date_data = self
                 .repo
@@ -165,20 +170,20 @@ impl GitRepository {
     /// If the name already starts with `refs/`, looks it up directly.
     pub fn resolve_branch_ref_name(&self, branch: &str) -> Option<String> {
         if let Ok(r) = self.repo.find_reference(&format!("refs/heads/{}", branch)) {
-            return r.name().map(|n| n.to_string());
+            return r.name().ok().map(|n| n.to_string());
         }
         if let Ok(r) = self
             .repo
             .find_reference(&format!("refs/remotes/{}", branch))
         {
-            return r.name().map(|n| n.to_string());
+            return r.name().ok().map(|n| n.to_string());
         }
         if let Ok(r) = self.repo.find_reference(&format!("refs/tags/{}", branch)) {
-            return r.name().map(|n| n.to_string());
+            return r.name().ok().map(|n| n.to_string());
         }
         if branch.starts_with("refs/") {
             if let Ok(r) = self.repo.find_reference(branch) {
-                return r.name().map(|n| n.to_string());
+                return r.name().ok().map(|n| n.to_string());
             }
         }
         None

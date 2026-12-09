@@ -8,7 +8,7 @@ pub struct CommitRow {
     pub author: String,
     pub date: String,
     pub subject: String,
-    /// Unicode graph line from git-graph (already box-drawing characters).
+    /// Unicode graph line from gleisbau (already box-drawing characters).
     pub graph: String,
     /// Lane color index per character position (same length as graph).
     /// 255 = no lane (space). Otherwise lane_index % LANE_COLORS.len() picks the color.

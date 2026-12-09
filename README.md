@@ -11,7 +11,7 @@ A TUI for browsing git log with ratatui.
 - Hierarchical branch tree with expand/collapse (arrow keys, Space, Enter)
 - Incremental search with cursor-based text editing
 - Branch scope cycling (all/local/remote) via Ctrl+S
-- Commit table with Unicode git graph via git-graph crate, decorations (branches/tags/HEAD), merge highlighting
+- Commit table with Unicode git graph via gleisbau crate, decorations (branches/tags/HEAD), merge highlighting
 - Diff panel with commit metadata, changed files list, word-level diff highlighting
 - Context-sensitive help bar with keyboard shortcuts
 - Clipboard: copy short/full commit hash with y/Y
@@ -135,7 +135,7 @@ cargo test
 - [clap](https://crates.io/crates/clap) — CLI argument parsing
 - [arboard](https://crates.io/crates/arboard) — System clipboard
 - [git2](https://crates.io/crates/git2) — Git operations (libgit2 bindings)
-- [git-graph](https://crates.io/crates/git-graph) — Git commit graph data structure and rendering
+- [gleisbau](https://crates.io/crates/gleisbau) - Git commit graph data structure and rendering
 - [similar](https://crates.io/crates/similar) — Diff engine for word-level highlighting
 - [unicode-width](https://crates.io/crates/unicode-width) — Unicode character width
 - [libc](https://crates.io/crates/libc) — POSIX syscalls (suspend)

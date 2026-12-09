@@ -1,7 +1,7 @@
-use std::sync::LazyLock;
+use std::rc::Rc;
 
-use git_graph::print::format::CommitFormat;
-use git_graph::settings::{
+use gleisbau::print::format::CommitFormat;
+use gleisbau::settings::{
     BranchOrder, BranchSettings, BranchSettingsDef, Characters, MergePatterns, Settings,
 };
 
@@ -24,15 +24,24 @@ fn base_settings(include_remote: bool) -> Settings {
     }
 }
 
-static SETTINGS_WITH_REMOTE: LazyLock<Settings> = LazyLock::new(|| base_settings(true));
-static SETTINGS_LOCAL_ONLY: LazyLock<Settings> = LazyLock::new(|| base_settings(false));
+thread_local! {
+    /// Graph settings are built once per thread and then shared through an Rc,
+    /// which is what gleisbau's builder requires. An Rc is not Sync, so a
+    /// process wide static is not an option.
+    static SETTINGS_WITH_REMOTE: Rc<Settings> = Rc::new(base_settings(true));
+    static SETTINGS_LOCAL_ONLY: Rc<Settings> = Rc::new(base_settings(false));
+}
 
-pub fn create_graph_settings(scope: BranchScope) -> &'static Settings {
+/// Graph settings for the requested branch scope.
+///
+/// The returned `Rc` is a cheap reference count bump; the underlying settings
+/// are immutable for the lifetime of the thread.
+pub fn create_graph_settings(scope: BranchScope) -> Rc<Settings> {
     match scope {
         BranchScope::All | BranchScope::Remote | BranchScope::Tags | BranchScope::Stash => {
-            &SETTINGS_WITH_REMOTE
+            SETTINGS_WITH_REMOTE.with(Rc::clone)
         }
-        BranchScope::Local => &SETTINGS_LOCAL_ONLY,
+        BranchScope::Local => SETTINGS_LOCAL_ONLY.with(Rc::clone),
     }
 }
 

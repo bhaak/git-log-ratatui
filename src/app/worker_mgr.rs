@@ -63,7 +63,7 @@ impl App {
         }
     }
 
-    /// Toggle between full (git-graph) and simplified (git2 revwalk) graphs.
+    /// Toggle between full (gleisbau) and simplified (git2 revwalk) graphs.
     /// Saves the current commit list to a cache so re-toggling is instant.
     pub(crate) fn toggle_simplified_graph(&mut self) {
         if self.state.commit.simplified_graph {

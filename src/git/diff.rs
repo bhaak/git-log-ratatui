@@ -5,7 +5,7 @@ use crate::domain::{CommitInfo, FileEntry};
 use crate::error::AppError;
 use crate::time_format::time_to_string_with_seconds;
 
-use super::GitRepository;
+use super::{commit_subject, GitRepository};
 
 impl GitRepository {
     /// Fetch structured commit metadata using git2.
@@ -33,7 +33,7 @@ impl GitRepository {
 
         Ok(CommitInfo {
             hash: hash.to_string(),
-            subject: commit.summary().unwrap_or("").to_string(),
+            subject: commit_subject(&commit),
             parents: commit.parent_ids().map(|id| id.to_string()).collect(),
             author_name,
             author_email,

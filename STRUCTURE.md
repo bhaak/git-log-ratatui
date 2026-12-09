@@ -1,6 +1,6 @@
 git-log-ratatui/
 │
-├── Cargo.toml              # deps: ratatui, crossterm, clap, arboard, unicode-width, libc, git2, git-graph, similar, rayon
+├── Cargo.toml              # deps: ratatui, crossterm, clap, arboard, unicode-width, libc, git2, gleisbau, similar, rayon
 ├── AGENTS.md               # coding conventions
 │
 ├── src/
@@ -22,13 +22,13 @@ git-log-ratatui/
 │   │   └── panel.rs (73L)  # Panel enum (Branches, Search, Scope, Commits, Diff)
 │   │   └── [tests: 3]      # Panel cycle, display
 │   │
-│   ├── git/                # git2 + git-graph repository operations
-│   │   ├── mod.rs (164L)   # GitRepository struct, detect_default_branch
+│   ├── git/                # git2 + gleisbau repository operations
+│   │   ├── mod.rs (178L)   # GitRepository struct, detect_default_branch
 │   │   ├── branches.rs (107L) # fetch_branches, list_branches, resolve_branch_ref_name
-│   │   ├── commits.rs (184L)  # fetch_commits (git-graph), fetch_commits_simplified (revwalk)
+│   │   ├── commits.rs (231L)  # fetch_commits (gleisbau), fetch_commits_simplified (revwalk)
 │   │   ├── decorations.rs (97L) # build_decoration_map, build_branch_tip_colors
 │   │   ├── diff.rs (104L)     # fetch_commit_info, fetch_diff (unified diff)
-│   │   └── graph_conv.rs (387L) # build_commits_from_graph (Unicode box-drawing)
+│   │   └── graph_conv.rs (431L) # build_commits_from_graph (Unicode box-drawing)
 │   │   └── [tests: 7]      # linear history, merge commits, decorations
 │   │
 │   ├── state/              # panel-specific UI state
@@ -80,7 +80,7 @@ git-log-ratatui/
 │   ├── config.rs (146L)     # Config, RawConfig, LayoutConfig, BehaviorConfig, TOML loading
 │   ├── error.rs (28L)       # AppError enum (Git, Io, Clipboard, General)
 │   ├── theme.rs (730L)      # Theme, ThemeConfig, presets (Default, Monokai, Nord, Solarized Dark), parse_hex()
-│   ├── graph.rs (62L)       # git-graph Settings factory (all/local/remote scopes)
+│   ├── graph.rs (85L)       # gleisbau Settings factory (all/local/remote scopes)
 │   ├── tree.rs (270L)       # hierarchical branch tree: build, sort, flatten
 │   ├── lcs.rs (132L)       # word-level diff via `similar` crate
 │   ├── diff_pairing.rs (169L) # DiffPairMaps for O(1) added/removed line lookups

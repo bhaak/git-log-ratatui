@@ -397,7 +397,7 @@ Domain Layer (no UI dependencies):
 View Layer (enriched domain types):
   view/    — CommitRow, TreeItem, Panel enum
 
-Git Layer (git2 + git-graph):
+Git Layer (git2 + gleisbau):
   git/     — GitRepository, fetch_commits, fetch_branches, fetch_diff, decorations, graph_conv
 
 UI Layer (ratatui rendering):
