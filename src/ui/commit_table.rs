@@ -602,7 +602,8 @@ impl PanelTrait for CommitPanel {
             theme: ctx.theme,
             color_depth: ctx.color_depth,
         };
-        let mut ts = state.table_state.clone();
+        // TableState is Copy as of ratatui 0.30, so a plain copy replaces the clone.
+        let mut ts = state.table_state;
         render(frame, content_area, &table_ctx, &mut ts);
         state.table_state = ts;
 
